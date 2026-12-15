@@ -181,11 +181,22 @@ textarea{min-height:80px;resize:vertical}
 .col{border-left:1px solid var(--line)}
 .ch{height:44px;padding:4px 8px;font-size:12.5px;color:var(--mut);border-bottom:2px solid var(--ink);line-height:1.3;white-space:nowrap;overflow:hidden}
 .ch b{display:block;font-size:14px;color:var(--ink)}
-.cb{position:relative;cursor:copy;background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 24px)}
+.cb{position:relative;cursor:copy;background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--h30,24px))}
 .blk{position:absolute;border-radius:6px;background:color-mix(in srgb,var(--c) 20%,var(--bg));border-left:4px solid var(--c);padding:2px 6px;font-size:12px;line-height:1.3;overflow:hidden;cursor:grab;touch-action:none;user-select:none;color:var(--ink)}
 .blk b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .blk .bt{color:var(--mut);font-variant-numeric:tabular-nums}
 .blk.done{opacity:.55}
+.blk.sm{display:flex;align-items:center;gap:6px;padding:0 6px;line-height:1.15}
+.blk.sm .bt{flex:none;font-size:11px}
+.blk.sm b{font-size:12px;min-width:0}
+.blk.xs{display:flex;align-items:center;padding:0 6px;line-height:1.1}
+.blk.xs .bt{display:none}
+.blk.xs b{font-size:11.5px}
+.blk.xs .rs,.blk.sm .rs{height:7px}
+.blk.xs .rs::after,.blk.sm .rs::after{display:none}
+.zm{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;margin-left:auto}
+.zm button{min-height:32px;padding:0 10px;font-size:13px;border:0;border-radius:6px;background:transparent;color:var(--mut)}
+.zm button.on{background:var(--ink);color:var(--bg)}
 .blk.drag{box-shadow:0 6px 18px rgb(0 0 0/.2);z-index:5;cursor:grabbing}
 .rs{position:absolute;left:0;right:0;bottom:0;height:12px;cursor:ns-resize}
 .sel{position:absolute;left:2px;right:2px;border-radius:6px;background:color-mix(in srgb,var(--ac) 20%,transparent);border:2px dashed var(--ac);font-size:12px;font-weight:600;padding:2px 6px;color:var(--ink);pointer-events:none;z-index:4;font-variant-numeric:tabular-nums}
@@ -435,7 +446,8 @@ function days(t){
 }
 const stay=ds=>ds.length<=1?'당일치기':`${ds.length-1}박 ${ds.length}일`;
 const sorted=()=>items.slice().sort((a,b)=>(a.day||'~').localeCompare(b.day||'~')||(a.s||'99').localeCompare(b.s||'99')||(a.c||0)-(b.c||0));
-const PX=0.8,tmn=s=>{if(!s)return null;const[h,m]=String(s).split(':').map(Number);return isNaN(h)?null:h*60+(m||0)},hm=m=>`${p2(Math.floor(m/60))}:${p2(m%60)}`;
+let PX=0.8;try{if(localStorage.getItem(LK+'_zoom')==='1')PX=1.6}catch(e){}
+const tmn=s=>{if(!s)return null;const[h,m]=String(s).split(':').map(Number);return isNaN(h)?null:h*60+(m||0)},hm=m=>`${p2(Math.floor(m/60))}:${p2(m%60)}`;
 const hmE=m=>m>=1440?hm(m-1440)+' +1':hm(m);
 const du=i=>{const a=tmn(i.s),b=tmn(i.e);if(a==null||b==null||a===b)return 60;return b>a?b-a:b+1440-a};
 const endLabel=i=>i.e?(tmn(i.e)<tmn(i.s)?i.e+' +1':i.e):'';
@@ -802,9 +814,9 @@ function renderBoard(ds,all){
  R0=Math.min(360,...timed.map(i=>Math.floor(tmn(i.s)/60)*60));R1=1440;
  const H=(R1-R0)*PX;
  let ax='';for(let m=R0;m<=R1;m+=60)ax+=`<span style="top:${44+(m-R0)*PX}px">${p2(m/60)}:00</span>`;
- const blk=o=>{const i=o.i,c=CC[i.cat]||CC['기타'],h=Math.max(18,(Math.min(o.e,R1)-o.s)*PX-2);return`<div class="blk${i.done?' done':''}${match(i)?'':' dim'}" data-id="${esc(i.id)}" style="--c:${c};top:${(o.s-R0)*PX}px;height:${h}px;left:calc(${o.k*100/o.n}% + 2px);width:calc(${100/o.n}% - 4px)"><span class="bt">${hm(o.s)}–${hmE(o.e)}</span><b>${placeHTML(i.place)}</b><i class="rs"></i></div>`};
+ const blk=o=>{const i=o.i,c=CC[i.cat]||CC['기타'],h=Math.max(18,(Math.min(o.e,R1)-o.s)*PX-2);const len=o.e-o.s,sz=len*PX<22?' xs':len*PX<36?' sm':'';return`<div class="blk${i.done?' done':''}${match(i)?'':' dim'}${sz}" data-id="${esc(i.id)}" title="${esc(hm(o.s)+'–'+hmE(o.e)+'  '+placeTxt(i.place))}" style="--c:${c};top:${(o.s-R0)*PX}px;height:${h}px;left:calc(${o.k*100/o.n}% + 2px);width:calc(${100/o.n}% - 4px)"><span class="bt">${hm(o.s)}–${hmE(o.e)}</span><b>${placeHTML(i.place)}</b><i class="rs"></i></div>`};
  const tip=tipOff?'':`<div class="tip" id="tip"><span>처음이라면: 빈 곳을 위아래로 끌어 일정 추가 → 블록을 끌어 순서 조정 → 「목록으로 보기」에서 결과 확인. 실수했으면 Ctrl+Z나 아래 「되돌리기」로 돌릴 수 있어요.</span><button type="button" id="tipX">알겠어요</button></div>`;
- $('board').innerHTML=tip+`<div class="bdh"><label><input type="checkbox" id="push"${push?' checked':''}>겹치면 뒤 일정 자동으로 밀기</label><span class="note">빈 곳을 위아래로 끌어 시간을 고르면 바로 일정이 추가돼요(휴대폰은 길게 누른 뒤 끌기). 블록은 끌어서 옮기고, 아래 끝을 끌어 늘려요.</span></div><div class="tray"><span>시간 미정</span>${loose.length?loose.map(i=>`<span class="chip" data-id="${esc(i.id)}" style="border-color:${CC[i.cat]||CC['기타']}">${placeHTML(i.place)}</span>`).join(''):'<span>없음 · 시간을 안 정한 일정은 여기 있다가 끌어서 시간표에 놓아요</span>'}</div><div class="scroll"><div class="bgrid" style="grid-template-columns:52px repeat(${ds.length},minmax(150px,1fr))"><div class="axis" style="height:${H+44}px">${ax}</div>${ds.map(d=>`<div class="col"><div class="ch"><b>Day ${d.n}</b>${esc(d.lab)}</div><div class="cb" data-day="${d.k}" style="height:${H}px">${lay(timed.filter(i=>i.day===d.k)).map(blk).join('')}</div></div>`).join('')}</div></div>`;
+ $('board').innerHTML=tip+`<div class="bdh"><label><input type="checkbox" id="push"${push?' checked':''}>겹치면 뒤 일정 자동으로 밀기</label><span class="zm" role="group" aria-label="시간표 크기"><button type="button" data-zoom="0"${PX<1?' class="on"':''}>보통</button><button type="button" data-zoom="1"${PX>1?' class="on"':''}>넓게</button></span><span class="note">빈 곳을 위아래로 끌어 시간을 고르면 바로 일정이 추가돼요(휴대폰은 길게 누른 뒤 끌기). 블록은 끌어서 옮기고, 아래 끝을 끌어 늘려요.</span></div><div class="tray"><span>시간 미정</span>${loose.length?loose.map(i=>`<span class="chip" data-id="${esc(i.id)}" style="border-color:${CC[i.cat]||CC['기타']}">${placeHTML(i.place)}</span>`).join(''):'<span>없음 · 시간을 안 정한 일정은 여기 있다가 끌어서 시간표에 놓아요</span>'}</div><div class="scroll"><div class="bgrid" style="grid-template-columns:52px repeat(${ds.length},minmax(150px,1fr))"><div class="axis" style="height:${H+44}px">${ax}</div>${ds.map(d=>`<div class="col"><div class="ch"><b>Day ${d.n}</b>${esc(d.lab)}</div><div class="cb" data-day="${d.k}" style="height:${H}px;--h30:${30*PX}px">${lay(timed.filter(i=>i.day===d.k)).map(blk).join('')}</div></div>`).join('')}</div></div>`;
 }
 function pushAfter(o,before){
  const B=new Map(before.filter(x=>x.s&&x.day===o.day).map(x=>[x.id,[tmn(x.s),tmn(x.s)+du(x)]]));
@@ -828,7 +840,7 @@ function pushAfter(o,before){
 const colAt=(x,y)=>{for(const c of $('board').querySelectorAll('.cb')){const r=c.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top-30&&y<=r.bottom+30)return{c,r}}return null};
 $('vt').addEventListener('click',e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v)return;view=v;try{localStorage.setItem(LK+'_view',v)}catch(_){}applyView()});
 $('board').addEventListener('change',e=>{if(e.target.id==='push'){push=e.target.checked;try{localStorage.setItem(LK+'_push',push?'1':'0')}catch(_){}}});
-$('board').addEventListener('click',e=>{if(e.target.id==='tipX'){tipOff=true;try{localStorage.setItem(LK+'_tip','1')}catch(_){}$('tip')?.remove()}});
+$('board').addEventListener('click',e=>{const z=e.target.dataset&&e.target.dataset.zoom;if(z!=null){PX=z==='1'?1.6:0.8;try{localStorage.setItem(LK+'_zoom',z)}catch(_){}render();return}if(e.target.id==='tipX'){tipOff=true;try{localStorage.setItem(LK+'_tip','1')}catch(_){}$('tip')?.remove()}});
 function selMin(cb,y){const r=cb.getBoundingClientRect();return Math.max(R0,Math.min(R1-15,Math.floor(((y-r.top)/PX+R0)/15)*15))}
 function startSel(e,cb){
  const y=e.clientY,pid=e.pointerId;
