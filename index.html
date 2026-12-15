@@ -17,6 +17,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#1c1f22,#e9ecef);--mut:light-dark(#69707a,#9aa1ab);--line:light-dark(#e4e7ea,#2a2e33);--pale:light-dark(#f5f6f7,#191c1f);--ac:light-dark(#24618f,#7fb3dc);--on:light-dark(#ffffff,#0e1a24)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
 h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0;font-weight:700;letter-spacing:-.02em}
@@ -124,7 +125,7 @@ textarea{min-height:80px;resize:vertical}
     <div class="pph"><h2 style="margin:0">출발 전에 끝낼 일</h2><span class="note" id="prepCnt"></span></div>
     <form id="pForm" class="pf">
      <input id="pT" placeholder="예: 여권 갱신, 비자 신청" aria-label="할 일">
-     <input id="pD" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="마감일 예: 20270301" aria-label="마감일">
+     <span class="dw"><input id="pD" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="마감일 예: 20270301" aria-label="마감일"><span class="calb" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><input type="date" class="calp" data-for="pD" tabindex="-1" aria-label="달력에서 마감일 고르기"></span>
      <input id="pW" placeholder="담당" aria-label="담당">
      <button class="p" id="pBtn">추가</button>
     </form>
@@ -248,6 +249,11 @@ textarea{min-height:80px;resize:vertical}
 .thm i b{width:8px;height:20px;border-radius:2px;display:block}
 .thm i b:first-child{width:14px}
 .dp{font-size:13px;color:var(--mut);min-height:18px}
+.dw{position:relative;display:block}
+.dw input:not(.calp){padding-right:48px}
+.calb{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;color:var(--ac);pointer-events:none;border-radius:8px;background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.calp{position:absolute;right:0;top:0;width:48px;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer}
+.calp::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .dp.bad{color:var(--ink);font-weight:600}
 </style>
 <div class="ov" id="ovItem" role="dialog" aria-modal="true" aria-labelledby="itH"><form class="dlg" id="itForm">
@@ -279,8 +285,8 @@ textarea{min-height:80px;resize:vertical}
  <h2 id="trH">새 여행</h2>
  <div class="fg">
   <label class="w">여행 이름<input id="gT" required placeholder="예: 10월 캐나다"></label>
-  <label>시작일<input id="gS" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20270312" required><small class="dp" id="gSp"></small></label>
-  <label>종료일<input id="gE" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20270315" required><small class="dp" id="gEp"></small></label>
+  <label>시작일<span class="dw"><input id="gS" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20270312" required><span class="calb" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><input type="date" class="calp" data-for="gS" tabindex="-1" aria-label="달력에서 시작일 고르기"></span><small class="dp" id="gSp"></small></label>
+  <label>종료일<span class="dw"><input id="gE" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="예: 20270315" required><span class="calb" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><input type="date" class="calp" data-for="gE" tabindex="-1" aria-label="달력에서 종료일 고르기"></span><small class="dp" id="gEp"></small></label>
   <label>인원<input type="number" min="1" id="gN" value="1"></label>
   <label class="w">함께 가는 사람 (쉼표로 구분, 정산·담당에 쓰여요)<input id="gM" placeholder="예: 나, 지우, 민지, 수아"></label>
   <label class="cb2 w" id="gShiftL" hidden><input type="checkbox" id="gShift" checked><span id="gShiftT"></span></label>
@@ -676,10 +682,16 @@ function shiftHint(){
  $('gShiftT').textContent=`날짜가 있는 일정 ${n}개도 함께 ${Math.abs(off)}일 ${off>0?'뒤로':'앞으로'} 옮기기`;
  $('gShiftL').hidden=false;
 }
-['gS','gE'].forEach(id=>$(id).addEventListener('input',()=>{
+['gS','gE'].forEach(id=>$(id).addEventListener('input',e=>{
  const k=prev(id);
- if(id==='gS'){shiftHint();if(k&&$('gS').value.replace(/\D/g,'').length===8&&!$('gE').value)$('gE').focus()}
+ if(id==='gS'){shiftHint();if(e.isTrusted&&k&&$('gS').value.replace(/\D/g,'').length===8&&!$('gE').value)$('gE').focus()}
 }));
+document.querySelectorAll('.calp').forEach(c=>{
+ const sync=()=>{const k=p8($(c.dataset.for).value);c.value=k||(c.dataset.for==='gE'&&p8($('gS').value))||''};
+ c.addEventListener('focus',sync);
+ c.addEventListener('click',()=>{sync();try{c.showPicker&&c.showPicker()}catch(_){}});
+ c.addEventListener('change',()=>{if(!c.value)return;const t=$(c.dataset.for);t.value=c.value.replace(/-/g,'');t.dispatchEvent(new Event('input',{bubbles:true}))});
+});
 $('gM').addEventListener('input',()=>{const n=$('gM').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean).length;if(n)$('gN').value=n});
 function openTrip(id){
  const t=id?trips.find(x=>x.id===id):null;tripEdit=t?t.id:null;
