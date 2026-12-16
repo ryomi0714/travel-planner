@@ -369,7 +369,7 @@ const mems=t=>String((t&&t.members)||'').split(/[,，]/).map(x=>x.trim()).filter
 let trips=[],items=[],checks=[],preps=[],cur=null,onlyOpen=false,whoF='',unI=null,unC=null,unP=null,editing=null,store=null,jumpToday=false;
 let view='board',push=true,tipOff=false;
 try{view=localStorage.getItem(LK+'_view')||'board';push=localStorage.getItem(LK+'_push')!=='0';tipOff=localStorage.getItem(LK+'_tip')==='1'}catch(e){}
-let sm=null,fxOK=false,dl=null;const fxBusy={},fxMsg={};
+let sm=null,fxOK=false,dl=null,saveBad=false;const fxBusy={},fxMsg={};
 const known={i:new Map(),c:new Map(),p:new Map(),t:new Map()};
 const fresh=new Set();
 
@@ -378,9 +378,10 @@ function local(){
  let D;try{D=JSON.parse(localStorage.getItem(LK)||'{}')}catch(e){D={}}
  D.trips=D.trips||{};D.items=D.items||{};D.checks=D.checks||{};D.preps=D.preps||{};
  const L={t:[],i:{},c:{},p:{}};
- const put=()=>{try{localStorage.setItem(LK,JSON.stringify(D))}catch(e){}};
+ const put=()=>{try{localStorage.setItem(LK,JSON.stringify(D));if(saveBad){saveBad=false;render()}}catch(e){if(!saveBad){saveBad=true;render()}toast('저장 공간이 부족해 방금 바꾼 내용을 저장하지 못했어요. 엑셀로 백업해 주세요',false)}};
  const bag=k=>k==='i'?D.items:k==='c'?D.checks:D.preps;
  const emit=(k,id)=>{if(k==='t')L.t.forEach(f=>f(Object.values(D.trips)));else (L[k][id]||[]).forEach(f=>f(Object.values(bag(k)[id]||{})))};
+ window.addEventListener('storage',e=>{if(e.key!==LK||e.newValue==null)return;let N;try{N=JSON.parse(e.newValue)}catch(_){return}if(!N||typeof N!=='object')return;D.trips=N.trips||{};D.items=N.items||{};D.checks=N.checks||{};D.preps=N.preps||{};emit('t');['i','c','p'].forEach(k=>Object.keys(L[k]).forEach(id=>emit(k,id)))});
  const sub=(k,id,f)=>{if(k==='t'){L.t.push(f);f(Object.values(D.trips));return()=>{L.t=L.t.filter(x=>x!==f)}}(L[k][id]=L[k][id]||[]).push(f);f(Object.values(bag(k)[id]||{}));return()=>{L[k][id]=(L[k][id]||[]).filter(x=>x!==f)}};
  const set=k=>(t,o)=>{(bag(k)[t]=bag(k)[t]||{})[o.id]=o;put();emit(k,t)};
  const del=k=>(t,id)=>{delete (bag(k)[t]||{})[id];put();emit(k,t)};
@@ -424,6 +425,8 @@ function wrapStore(s){
   W['del'+n]=(t,id)=>{const p=known[k].get(id);if(p)rec(()=>s['set'+n](t,p));return s['del'+n](t,id)};
  });
  W.setTrip=o=>{const p=known.t.get(o.id);rec(p?()=>s.setTrip(p):()=>{s.delTrip(o.id);if(cur===o.id)setTimeout(()=>{const n=trips.find(x=>x.id!==o.id);pickTrip(n?n.id:null)},0)});fresh.add(o.id);setTimeout(()=>fresh.delete(o.id),8000);return s.setTrip(o)};
+ W.delTrip=id=>{const p=known.t.get(id),mine=id===cur,its=mine?items.slice():[],pps=mine?preps.slice():[],cks=mine?checks.slice():[];
+  if(p)rec(()=>{fresh.add(id);setTimeout(()=>fresh.delete(id),8000);s.setTrip(p);its.forEach(i=>s.setItem(id,i));pps.forEach(x=>s.setPrep(id,x));cks.forEach(x=>s.setCheck(id,x));setTimeout(()=>pickTrip(id),0)});return s.delTrip(id)};
  return W;
 }
 function undo(){
@@ -508,7 +511,7 @@ function render(){
  const t=trip();applyTheme(t);
  $('tripSel').innerHTML=tripOptions();
  $('editTrip').style.display=t?'':'none';
- const syncTxt=store?(store.shared?'함께 보는 사람과 실시간으로 공유돼요':'이 브라우저에만 저장돼요'):'불러오는 중…';
+ const syncTxt=saveBad?'⚠ 저장하지 못했어요 · 엑셀로 백업해 주세요':store?(store.shared?'함께 보는 사람과 실시간으로 공유돼요':'이 브라우저에만 저장돼요'):'불러오는 중…';
  if(!t){
   $('tTitle').textContent='여행 플래너';
   $('tMeta').innerHTML=`<span class="sync" id="sync">${syncTxt}</span>`;
@@ -647,6 +650,8 @@ function openItem(id,day){
  const sp=Array.isArray(i?.split)?i.split:M;
  $('fSplit').innerHTML=M.map(m=>`<label><input type="checkbox" value="${esc(m)}"${sp.includes(m)?' checked':''}>${esc(m)}</label>`).join('');
  $('fSplitW').hidden=M.length<2;
+ if(i){const addOpt=(sel,v,lab)=>{if(v&&![...sel.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=lab;sel.appendChild(o)}};
+  addOpt($('fDay'),i.day,`${i.day} (여행 기간 밖)`);addOpt($('fCur'),i.cur,i.cur);addOpt($('fPay'),i.pay,`${i.pay} (명단에 없음)`)}
  $('fDay').value=i?(i.day||''):(day??(ds[0]?.k||''));
  $('fCat').value=i?.cat||'관광';$('fS').value=i?.s||'';$('fE').value=i?.e||'';tprev('fS');tprev('fE');
  $('fPl').value=i?.place||'';$('fNt').value=i?.note||'';$('fAm').value=i?.amount??'';
@@ -666,7 +671,7 @@ $('itForm').addEventListener('submit',ev=>{
 });
 $('itDel').onclick=()=>{if(editing){tx('일정을 지웠어요');store.delItem(cur,editing);closeOv()}};
 $('itCancel').onclick=closeOv;$('trCancel').onclick=closeOv;
-document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeOv()}));
+let ovDown=null;document.querySelectorAll('.ov').forEach(o=>{o.addEventListener('pointerdown',e=>{ovDown=e.target});o.addEventListener('click',e=>{if(e.target===o&&ovDown===o)closeOv()})});
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')closeOv();
  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!e.target.closest('input,textarea,select')&&!document.querySelector('.ov.on')){e.preventDefault();undo()}
@@ -731,8 +736,10 @@ $('trForm').addEventListener('submit',ev=>{
  if(local&&$('gR').value!==''&&+$('gR').value!==+rates[local]){rates[local]=+$('gR').value;rinfo[local]={d:fd(new Date()),by:'manual'}}
  const members=$('gM').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean).join(', ');
  const o=Object.assign({},old||{},{id:tripEdit||uid(),title:$('gT').value.trim()||'새 여행',start:s,end:en,people:Math.max(1,+$('gN').value||1),members,local,rates,rinfo,arch:$('gA').checked,theme:(document.querySelector('#gTh input:checked')||{}).value||'sea'});
- tx(old?'여행 설정을 바꿨어요':'여행을 만들었어요');
- if(old&&!$('gShiftL').hidden&&$('gShift').checked){
+ const willShift=old&&!$('gShiftL').hidden&&$('gShift').checked,off0=willShift?Math.round((pd(s)-pd(old.start))/864e5):0;
+ const outN=old&&tripEdit===cur?items.filter(i=>i.day).map(i=>willShift?addD(i.day,off0):i.day).filter(k=>k<s||k>en).length:0;
+ tx(old?'여행 설정을 바꿨어요'+(outN?` · 기간 밖 일정 ${outN}개는 「날짜 미정」에 모였어요`:''):'여행을 만들었어요');
+ if(willShift){
   const off=Math.round((pd(s)-pd(old.start))/864e5);
   items.filter(i=>i.day).forEach(i=>store.setItem(cur,Object.assign({},i,{day:addD(i.day,off)})));
  }
@@ -742,7 +749,7 @@ $('trForm').addEventListener('submit',ev=>{
 $('trDel').onclick=()=>{
  const b=$('trDel');
  if(b.textContent!=='정말 삭제할까요?'){b.textContent='정말 삭제할까요?';return}
- const id=tripEdit;fresh.delete(id);store.delTrip(id);closeOv();
+ const id=tripEdit;fresh.delete(id);tx('여행을 지웠어요');store.delTrip(id);closeOv();
  if(cur===id||!trips.find(x=>x.id===cur)){const n=trips.find(x=>x.id!==id);pickTrip(n?n.id:null)}
 };
 $('trDup').onclick=()=>{
@@ -915,6 +922,8 @@ $('board').addEventListener('pointerup',()=>{
  endDrag(false);
 });
 $('board').addEventListener('pointercancel',()=>{if(pend){clearTimeout(pend.t);pend=null}endDrag(true)});
+window.addEventListener('pointerup',()=>{if(pend){clearTimeout(pend.t);pend=null}if(drag)endDrag(false)});
+window.addEventListener('blur',()=>{if(pend){clearTimeout(pend.t);pend=null}if(drag)endDrag(true)});
 
 /* ---------- pre-trip tasks ---------- */
 const QA=['여권 유효기간 확인·갱신','비자·전자여행허가 신청','항공권 예약','숙소 예약','여행자 보험 가입','환전·카드 준비','유심·eSIM 구매','국제운전면허증 발급','현지 교통패스 예매','투어·입장권 예약'];
@@ -994,7 +1003,7 @@ $('copyTxt').addEventListener('click',async()=>{
 });
 const fname=(t,ext)=>((t.title||'여행').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim()||'여행')+'_'+fd(new Date()).replace(/-/g,'')+'.'+ext;
 const libs={};
-function loadJS(u){return libs[u]||(libs[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete libs[u];no()};document.head.appendChild(s)}))}
+function loadJS(u){return libs[u]||(libs[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete libs[u];const e=new Error('net');e.userMsg='인터넷에 연결되어 있어야 만들 수 있어요. 연결을 확인하고 다시 눌러 주세요.';no(e)};document.head.appendChild(s)}))}
 const EXJS='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 async function saveFile(name,blob){
  if(dl)return dl.save({filename:name,data:blob});
@@ -1221,7 +1230,7 @@ async function parseXlsx(file){
    const lines=a.split('\n'),tm=/(\d{1,2}:\d{2})(?:\s*[–-]\s*(\d{1,2}:\d{2}))?/.exec(lines[0])||[];
    const link=r.getCell(13).value,lk=link&&typeof link==='object'&&link.hyperlink?link.hyperlink:(/^https:\/\//.test(String(cv(r.getCell(13))))?String(cv(r.getCell(13))):'');
    const catV=String(cv(r.getCell(2)));
-   its.push(Object.assign({},base,{id,c:base.c||Date.now()+n,day:/^\d{4}-\d\d-\d\d$/.test(hid)?hid:band,cat:CATN.includes(catV)?catV:(base.cat||'기타'),s:tm[1]?pt(tm[1])||'':'',e:tm[2]?pt(tm[2])||'':'',tz:(lines[1]||'').trim(),place:place.split(/\s*→\s*/).join(' > '),note:String(cv(r.getCell(4))),amount:numOr(cv(r.getCell(5))),cur:String(cv(r.getCell(6))||'KRW')||'KRW',paid:numOr(cv(r.getCell(8))),pay:String(cv(r.getCell(9))),who:String(cv(r.getCell(10))),addr:String(cv(r.getCell(11))),conf:String(cv(r.getCell(12))),url:lk,done:String(cv(r.getCell(14))).includes('✓')}));
+   its.push(Object.assign({},base,{id,c:base.c||Date.now()+n,day:/^\d{4}-\d\d-\d\d$/.test(hid)?hid:band,cat:CATN.includes(catV)?catV:(base.cat||'기타'),s:tm[1]?pt(tm[1])||'':'',e:tm[2]?pt(tm[2])||'':'',tz:(lines[1]||'').trim(),place:place.split(/\s*→\s*/).join(' > '),note:String(cv(r.getCell(4))),amount:numOr(cv(r.getCell(5))),cur:String(cv(r.getCell(6))||'').trim()||base.cur||'KRW',paid:numOr(cv(r.getCell(8))),pay:String(cv(r.getCell(9))),who:String(cv(r.getCell(10))),addr:String(cv(r.getCell(11))),conf:String(cv(r.getCell(12))),url:lk,done:String(cv(r.getCell(14))).includes('✓')}));
   });
  }else its=(B.items||[]).slice();
  let pps=[];const w4=wb.getWorksheet('사전 준비');
